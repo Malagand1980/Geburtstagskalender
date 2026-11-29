@@ -154,6 +154,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 .btn:disabled { opacity: .5; cursor: default; }
 .empty .btn { margin-top: 14px; }
 .note { text-align: center; color: var(--muted); font-size: .85rem; }
+.copy { text-align: center; color: #5f5e5a; font-size: .75rem; margin: 8px 0 0; letter-spacing: .02em; }
 
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 0 max(12px, env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
@@ -247,6 +248,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     <div class="empty"><h3>Geburtstage werden geladen …</h3></div>
   </main>
   <p class="note" id="note" hidden></p>
+  <p class="copy">&copy; Marcel Diez</p>
 </div>
 
 <div class="tabbar"><nav id="tabs" aria-label="Bereiche"></nav></div>
