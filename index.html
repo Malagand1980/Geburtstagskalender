@@ -374,8 +374,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   const initials = n => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
   function avatar(p, cls = "") {
     const a = h("div", { class: "av " + cls });
-    if (p && p.photo && /^[0-9a-f]{32}$/.test(p.photo)) {
-      const img = h("img", { src: "/_blob/" + p.photo, alt: "" });
+    if (p && p.photo && /^data:image\/jpeg;base64,/.test(p.photo)) {
+      const img = h("img", { src: p.photo, alt: "" });
       img.addEventListener("error", () => { a.replaceChildren(initials(p.name)); });
       a.append(img);
     } else a.append(initials(p ? p.name : "?"));
@@ -719,9 +719,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     if (!file || !S.assets) return;
     $("pErr").textContent = ""; $("pPhotoBtn").disabled = true; $("pPhotoBtn").textContent = "Lädt hoch …";
     try {
-      const blob = await squareJpeg(file, 480);
-      const res = await S.assets.upload(blob);
-      F.uploaded.add(res.id); F.photo = res.id;
+      const blob = await squareJpeg(file, 240);
+      F.photo = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
     } catch (e) {
       $("pErr").textContent = e && e.message === "decode" ? "Dieses Bild kann der Browser nicht öffnen. Versuch es mit JPG oder PNG." : "Das Foto konnte nicht hochgeladen werden.";
     } finally { $("pPhotoBtn").disabled = false; renderPAv(); }
@@ -732,7 +731,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
       img.onload = () => {
         const s = Math.min(img.naturalWidth, img.naturalHeight); const c = document.createElement("canvas"); c.width = c.height = Math.min(size, s);
         const ctx = c.getContext("2d"); ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url); c.toBlob(b => b ? resolve(b) : reject(new Error("decode")), "image/jpeg", 0.86);
+        URL.revokeObjectURL(url); c.toBlob(b => b ? resolve(b) : reject(new Error("decode")), "image/jpeg", 0.8);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
       img.src = url;
@@ -828,24 +827,45 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   let lastDay = dnum(today0());
   setInterval(() => { const d = dnum(today0()); if (d !== lastDay) { lastDay = d; render(); } }, 60000);
 
-  // ---------- data ----------
-  (async () => {
-    const use = window.claude && window.claude.use;
-    const [db, assets] = use ? await Promise.all([use("db"), use("assets")]) : [null, null];
-    S.assets = assets;
-    if (!db) { S.loaded = true; render(); note("Der Speicher ist in dieser Ansicht nicht erreichbar. Öffne die Seite angemeldet auf claude.ai, um Geburtstage zu sehen und zu speichern."); return; }
-    S.db = db;
-    const timer = setTimeout(() => note("Der Speicher antwortet noch nicht. Die Liste ist vielleicht nicht aktuell."), 10000);
-    db.collection("people").onSnapshot(snap => {
-      S.people = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.name && p.month >= 1 && p.month <= 12 && p.day >= 1 && p.day <= 31);
-      if (!snap.metadata.fromCache) { clearTimeout(timer); note(""); S.loaded = true; } else if (snap.size) S.loaded = true;
-      render();
-    }, () => { clearTimeout(timer); S.loaded = true; render(); note("Die Geburtstage konnten nicht geladen werden. Lade die Seite später neu."); });
-    db.doc("config/settings").onSnapshot(snap => {
-      const c = snap.exists && snap.data().cats;
-      if (Array.isArray(c)) { S.cats = c.filter(x => x && x.id && x.name); render(); }
-    }, () => {});
-  })();
+  // ---------- data (lokal im Browser, localStorage) ----------
+  // Alle Daten bleiben auf dem Gerät. Nichts wird an einen Server geschickt.
+  const LS = "gb-data-v1";
+  const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || { people: {}, settings: null }; } catch (e) { return { people: {}, settings: null }; } };
+  const persist = d => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) { const x = new Error("quota"); x.code = "quota_exceeded"; throw x; } };
+  const listeners = new Set();
+  const fire = () => listeners.forEach(f => f());
+  const snapOf = d => { const docs = Object.entries(d.people).map(([id, v]) => ({ id, data: () => v })); return { docs, size: docs.length, metadata: { fromCache: false } }; };
+  const localDb = {
+    collection(name) {
+      return {
+        onSnapshot(cb) { const f = () => cb(snapOf(load())); listeners.add(f); f(); return () => listeners.delete(f); },
+        async add(data) { const d = load(); d.people["p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)] = data; persist(d); fire(); },
+        doc(id) { return {
+          async set(data) { const d = load(); d.people[id] = data; persist(d); fire(); },
+          async update(patch) { const d = load(); if (d.people[id]) d.people[id] = { ...d.people[id], ...patch }; persist(d); fire(); },
+          async delete() { const d = load(); delete d.people[id]; persist(d); fire(); },
+        }; },
+      };
+    },
+    doc() {
+      return {
+        onSnapshot(cb) { const f = () => { const s0 = load().settings; cb({ exists: !!s0, data: () => s0 }); }; listeners.add(f); f(); return () => listeners.delete(f); },
+        async set(data) { const d = load(); d.settings = data; persist(d); fire(); },
+      };
+    },
+  };
+  window.addEventListener("storage", e => { if (e.key === LS) fire(); });
+  S.assets = { delete: async () => {} };
+  S.db = localDb;
+  S.loaded = true;
+  localDb.collection("people").onSnapshot(snap => {
+    S.people = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.name && p.month >= 1 && p.month <= 12 && p.day >= 1 && p.day <= 31);
+    render();
+  });
+  localDb.doc("config/settings").onSnapshot(snap => {
+    const c = snap.exists && snap.data().cats;
+    if (Array.isArray(c)) { S.cats = c.filter(x => x && x.id && x.name); render(); }
+  });
 })();
 </script>
 
