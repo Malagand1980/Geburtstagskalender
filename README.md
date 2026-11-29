@@ -11,6 +11,10 @@ Hinweis: Wer die Browserdaten löscht oder den Browser wechselt, verliert die Ei
 Deshalb gibt es im Tab „Kategorien“ unten eine Sicherung: Exportieren speichert alle Einträge als
 JSON-Datei, Importieren lädt sie wieder (zum Beispiel auf einem neuen Gerät).
 
+## Installieren (PWA)
+In Chrome auf Android die Seite öffnen, Menü (drei Punkte) → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+Danach läuft sie wie eine App mit eigenem Symbol, auch offline.
+
 ## Benutzung
 Über GitHub Pages öffnen (Settings → Pages → Branch `main`, Ordner `/ (root)`) und auf dem Handy
 zum Startbildschirm hinzufügen.
