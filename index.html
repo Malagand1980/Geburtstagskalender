@@ -534,6 +534,15 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     list.append(h("button", { type: "button", class: "newcat", onclick: () => openCat(null) },
       h("span", { class: "plus", html: svg("plus") }), h("span", {}, h("b", {}, "Neue Kategorie erstellen"), h("span", {}, "Gruppen für deine Kontakte anlegen"))));
     out.push(list);
+    const fin = h("input", { type: "file", accept: "application/json,.json", hidden: true });
+    fin.addEventListener("change", () => { const f = fin.files[0]; fin.value = ""; if (f) importData(f); });
+    out.push(h("div", { class: "empty", style: "text-align:left" },
+      h("h3", {}, "Sicherung"),
+      h("div", {}, "Speichere alle Einträge als Datei, zum Beispiel für einen Gerätewechsel. Die Daten liegen nur auf diesem Gerät, die Datei enthält alle Namen, Geburtstage, Geschenkideen und Fotos."),
+      h("div", { class: "foot", style: "margin-top:14px" },
+        h("button", { type: "button", class: "btn", onclick: exportData }, "Exportieren"),
+        h("button", { type: "button", class: "btn", onclick: () => fin.click() }, "Importieren"),
+        fin)));
     return out;
   }
 
@@ -854,6 +863,41 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
       };
     },
   };
+  function exportData() {
+    const d = load();
+    const blob = new Blob([JSON.stringify({ app: "geburtstagskalender", version: 1, exported: new Date().toISOString(), people: d.people, settings: d.settings })], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: `geburtstagskalender-sicherung-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast("Sicherung gespeichert");
+  }
+  async function importData(file) {
+    try {
+      if (file.size > 20 * 1024 * 1024) throw new Error("zu groß");
+      const j = JSON.parse(await file.text());
+      if (!j || j.app !== "geburtstagskalender" || typeof j.people !== "object" || !j.people) throw new Error("falsches Format");
+      const people = {};
+      for (const [id, p] of Object.entries(j.people)) {
+        if (!p || typeof p.name !== "string" || !(p.month >= 1 && p.month <= 12) || !(p.day >= 1 && p.day <= 31)) continue;
+        people["p" + String(id).replace(/[^a-z0-9]/gi, "").slice(0, 24)] = {
+          name: p.name.slice(0, 80), day: p.day | 0, month: p.month | 0,
+          year: Number.isInteger(p.year) ? p.year : null,
+          cats: Array.isArray(p.cats) ? p.cats.map(String) : [],
+          gifts: Array.isArray(p.gifts) ? p.gifts.filter(g => g && typeof g.title === "string").map(g => ({ id: String(g.id || "g" + Math.random().toString(36).slice(2, 7)), title: g.title.slice(0, 80), note: typeof g.note === "string" ? g.note.slice(0, 140) : "", done: !!g.done })) : [],
+          photo: typeof p.photo === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.photo) ? p.photo : null,
+          updated: new Date().toISOString(),
+        };
+      }
+      const n = Object.keys(people).length;
+      if (!n) throw new Error("keine Einträge");
+      const cur = Object.keys(load().people).length;
+      if (!confirm(`${n} Einträge aus der Sicherung laden?${cur ? ` Die aktuellen ${cur} Einträge auf diesem Gerät werden dabei ersetzt.` : ""}`)) return;
+      let settings = null;
+      if (j.settings && Array.isArray(j.settings.cats)) settings = { cats: j.settings.cats.filter(c => c && typeof c.id === "string" && typeof c.name === "string").map(c => ({ id: c.id.slice(0, 30), name: c.name.slice(0, 40), icon: CAT_ICONS.includes(c.icon) ? c.icon : "dots" })) };
+      persist({ people, settings });
+      fire(); toast(`${n} Einträge geladen`);
+    } catch (e) { toast(e && e.code === "quota_exceeded" ? "Der Speicher des Browsers ist voll." : "Die Datei konnte nicht gelesen werden."); }
+  }
   window.addEventListener("storage", e => { if (e.key === LS) fire(); });
   S.assets = { delete: async () => {} };
   S.db = localDb;
