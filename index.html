@@ -202,6 +202,22 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 .foot .sp { flex: 1; }
 .opt { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); text-align: left; width: 100%; }
 .opt[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+/* Sternzeichen & An diesem Tag */
+.facts { display: flex; flex-direction: column; gap: 12px; }
+.zod { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 14px; border-radius: 16px; background: var(--gold-soft); border: 1px solid var(--gold-line); }
+.zod .sym { font-size: 2.3rem; line-height: 1; color: var(--gold); width: 52px; text-align: center; font-family: "Segoe UI Symbol", "Noto Sans Symbols", "Apple Symbols", sans-serif; }
+.zod b { display: block; font-family: var(--font-display); font-size: 1.15rem; color: var(--gold); font-weight: 600; }
+.zod .meta { font-size: .8rem; color: var(--muted); }
+.zod p { margin: 6px 0 0; font-size: .9rem; color: #d9d8d4; }
+.otd { padding: 12px 14px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.otd h4 { margin: 0; font-size: .82rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+.otd ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.otd li { display: grid; grid-template-columns: 46px 1fr; gap: 8px; font-size: .9rem; }
+.otd li .y { color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.otd li a { color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.otd li a:hover { text-decoration: underline; }
+.otd .more { color: var(--gold); font-size: .85rem; text-align: left; padding: 2px 0; }
+.otd .src { font-size: .75rem; color: #6f6e6a; }
 .toast { position: fixed; left: 50%; bottom: calc(108px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #2a2a2e; color: var(--fg); padding: 10px 16px; border-radius: 12px; font-size: .9rem; z-index: 30; box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: calc(100vw - 32px); }
 
 @media (max-width: 420px) {
@@ -255,6 +271,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     </div>
     <span class="hint">Jahr leer lassen, wenn du es nicht weißt. Dann wird kein Alter angezeigt.</span>
   </div>
+  <div class="fld" id="pFactsSec" hidden><span class="lb">Rund um den Geburtstag</span><div class="facts" id="pFacts"></div></div>
   <div class="fld"><span class="lb">Kategorien</span><div class="picks" id="pCats"></div></div>
   <div class="fld" id="pGiftsSec"><span class="lb">Geschenkideen</span>
     <div class="gifts" id="pGifts"></div>
@@ -706,6 +723,98 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   $("gNote").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addGift(); } });
   $("pName").addEventListener("input", () => { if (!F.photo) renderPAv(); });
 
+  // ---------- Sternzeichen ----------
+  // [Name, Symbol, ab Monat, ab Tag, Element, kurze Beschreibung]
+  const ZODIAC = [
+    ["Steinbock", "♑", 12, 22, "Erde", "Ehrgeizig, diszipliniert und verlässlich. Steinböcke planen gern langfristig und erreichen ihre Ziele mit Ausdauer."],
+    ["Wassermann", "♒", 1, 21, "Luft", "Unabhängig, originell und freiheitsliebend. Wassermänner denken gern anders und setzen sich für andere ein."],
+    ["Fische", "♓", 2, 20, "Wasser", "Einfühlsam, fantasievoll und hilfsbereit. Fische haben ein feines Gespür für Stimmungen und viel Kreativität."],
+    ["Widder", "♈", 3, 21, "Feuer", "Mutig, energiegeladen und direkt. Widder gehen voran, packen an und lieben neue Herausforderungen."],
+    ["Stier", "♉", 4, 21, "Erde", "Geduldig, bodenständig und genussfreudig. Stiere schätzen Sicherheit, Treue und schöne Dinge."],
+    ["Zwillinge", "♊", 5, 21, "Luft", "Neugierig, gesprächig und vielseitig. Zwillinge sind schlagfertig und langweilen sich ungern."],
+    ["Krebs", "♋", 6, 22, "Wasser", "Fürsorglich, gefühlvoll und familiär. Krebse brauchen ein gemütliches Zuhause und kümmern sich um ihre Liebsten."],
+    ["Löwe", "♌", 7, 23, "Feuer", "Selbstbewusst, großzügig und herzlich. Löwen stehen gern im Mittelpunkt und begeistern andere."],
+    ["Jungfrau", "♍", 8, 24, "Erde", "Genau, hilfsbereit und praktisch. Jungfrauen haben ein Auge fürs Detail und mögen Ordnung."],
+    ["Waage", "♎", 9, 24, "Luft", "Harmonisch, charmant und gerecht. Waagen suchen Ausgleich, Schönheit und gute Gesellschaft."],
+    ["Skorpion", "♏", 10, 24, "Wasser", "Leidenschaftlich, willensstark und tiefgründig. Skorpione sind loyal und lassen sich nicht leicht täuschen."],
+    ["Schütze", "♐", 11, 23, "Feuer", "Optimistisch, abenteuerlustig und ehrlich. Schützen lieben Reisen, Freiheit und neue Ideen."],
+  ];
+  const zodiacOf = (m, d) => {
+    let z = ZODIAC[0];
+    for (const x of ZODIAC) if (m > x[2] || (m === x[2] && d >= x[3])) z = x;
+    if (m === 12 && d >= 22) z = ZODIAC[0];
+    return z;
+  };
+  const zodRange = z => { const i = ZODIAC.indexOf(z), n = ZODIAC[(i + 1) % 12]; const end = new Date(2001, n[2] - 1, n[3] - 1); return `${z[3]}. ${MONTHS[z[2] - 1]} bis ${end.getDate()}. ${MONTHS[end.getMonth()]}`; };
+
+  // ---------- An diesem Tag (Wikipedia) ----------
+  // Lädt Berühmtheiten mit Geburtstag und Ereignisse an diesem Kalendertag von der deutschen Wikipedia.
+  // Ergebnis wird gekürzt im Browser gemerkt, damit es auch ohne Internet wieder angezeigt werden kann.
+  const OTD_DAYS = 30;
+  const otdKey = (m, d) => `gb-otd-${pad(m)}-${pad(d)}`;
+  const slim = (arr, n) => (arr || []).filter(e => e && e.text)
+    .map(e => { const pg = (e.pages || [])[0] || {}; return { y: e.year, t: e.text, u: (pg.content_urls && pg.content_urls.desktop && pg.content_urls.desktop.page) || "", s: (pg.extract || "").length }; })
+    .sort((a, b) => b.s - a.s).slice(0, n).map(({ y, t, u }) => ({ y, t, u }));
+  async function fetchOtd(type, m, d) {
+    const r = await fetch(`https://de.wikipedia.org/api/rest_v1/feed/onthisday/${type}/${pad(m)}/${pad(d)}`, { headers: { Accept: "application/json" } });
+    if (!r.ok) throw new Error("http " + r.status);
+    return (await r.json())[type];
+  }
+  async function loadOtd(m, d) {
+    const key = otdKey(m, d), cached = store.get(key, null);
+    if (cached && Date.now() - cached.at < OTD_DAYS * 864e5) return cached;
+    try {
+      const [b, e] = await Promise.all([fetchOtd("births", m, d), fetchOtd("events", m, d)]);
+      const res = { at: Date.now(), births: slim(b, 30), events: slim(e, 30) };
+      store.set(key, res);
+      return res;
+    } catch (ex) { if (cached) return cached; throw ex; }
+  }
+  function otdList(title, items) {
+    const box = h("div", { class: "otd" }, h("h4", {}, title));
+    if (!items.length) { box.append(h("span", { class: "hint" }, "Nichts gefunden.")); return box; }
+    const sortedItems = [...items].sort((a, b) => (+a.y || 0) - (+b.y || 0));
+    const ul = h("ul");
+    const show = n => { ul.replaceChildren(); const top = new Set(items.slice(0, n)); sortedItems.filter(x => top.has(x)).forEach(x => ul.append(h("li", {},
+      h("span", { class: "y" }, x.y < 0 ? `${-x.y} v. Chr.` : String(x.y)),
+      x.u && /^https:\/\/de\.wikipedia\.org\//.test(x.u) ? h("a", { href: x.u, target: "_blank", rel: "noopener noreferrer" }, x.t) : h("span", {}, x.t)))); };
+    show(6); box.append(ul);
+    if (items.length > 6) {
+      const more = h("button", { type: "button", class: "more" }, `Weitere ${items.length - 6} anzeigen`);
+      more.addEventListener("click", () => { show(items.length); more.remove(); });
+      box.append(more);
+    }
+    return box;
+  }
+  let factsKey = "", factsTimer = null;
+  function renderFacts(force = false) {
+    const day = parseInt($("pDay").value, 10), month = parseInt($("pMonth").value, 10);
+    const maxD = month ? [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] : 0;
+    const sec = $("pFactsSec"), box = $("pFacts");
+    if (!month || !day || day < 1 || day > maxD) { sec.hidden = true; factsKey = ""; return; }
+    const key = month + "-" + day;
+    if (key === factsKey && !force) return;
+    factsKey = key; sec.hidden = false; box.replaceChildren();
+    const z = zodiacOf(month, day);
+    box.append(h("div", { class: "zod" }, h("div", { class: "sym", "aria-hidden": "true" }, z[1] + "︎"),
+      h("div", {}, h("b", {}, "Sternzeichen " + z[0]), h("span", { class: "meta" }, `${zodRange(z)} · Element ${z[4]}`), h("p", {}, z[5]))));
+    const wiki = h("div", { class: "facts" }, h("div", { class: "otd" }, h("h4", {}, `Am ${day}. ${MONTHS[month - 1]}`), h("span", { class: "hint" }, "Lädt Infos aus Wikipedia …")));
+    box.append(wiki);
+    loadOtd(month, day).then(res => {
+      if (factsKey !== key) return;
+      wiki.replaceChildren(otdList(`Berühmtheiten mit Geburtstag am ${day}. ${MONTHS[month - 1]}`, res.births), otdList(`Das geschah am ${day}. ${MONTHS[month - 1]}`, res.events),
+        h("span", { class: "hint src" }, "Quelle: Wikipedia (de.wikipedia.org)"));
+    }).catch(() => {
+      if (factsKey !== key) return;
+      wiki.replaceChildren(h("div", { class: "otd" }, h("h4", {}, `Am ${day}. ${MONTHS[month - 1]}`),
+        h("span", { class: "hint" }, navigator.onLine === false ? "Ohne Internet können keine Infos aus Wikipedia geladen werden." : "Die Infos aus Wikipedia konnten gerade nicht geladen werden."),
+        h("button", { type: "button", class: "more", onclick: () => renderFacts(true) }, "Erneut versuchen")));
+    });
+  }
+  const queueFacts = () => { clearTimeout(factsTimer); factsTimer = setTimeout(() => renderFacts(), 500); };
+  $("pDay").addEventListener("input", queueFacts);
+  $("pMonth").addEventListener("change", () => renderFacts());
+
   function openPerson(p, toGifts = false) {
     F.editing = p; F.cats = new Set(p ? (p.cats || []) : [...S.catFilter]); F.gifts = p ? gifts(p).map(g => ({ ...g })) : [];
     F.photo = p ? (p.photo || null) : null; F.origPhoto = F.photo; F.uploaded = new Set(); F.delArmed = false;
@@ -714,7 +823,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     $("gTitle").value = ""; $("gNote").value = ""; $("pErr").textContent = "";
     $("pDel").hidden = !p; $("pDel").classList.remove("armed"); $("pDel").textContent = "Löschen";
     $("pPhotoRow").hidden = false; $("pPhotoBtn").hidden = !S.assets;
-    renderPAv(); renderPCats(); renderPGifts();
+    renderPAv(); renderPCats(); renderPGifts(); factsKey = ""; renderFacts();
     $("dlgPerson").showModal();
     setTimeout(() => { if (toGifts) { $("pGiftsSec").scrollIntoView({ block: "start" }); $("gTitle").focus(); } else if (!p) $("pName").focus(); }, 40);
   }
