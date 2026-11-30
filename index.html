@@ -52,9 +52,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 .round:hover { background: #26262a; }
 
 /* chips */
-.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; }
-.chips::-webkit-scrollbar { display: none; }
-.chip { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); color: #d9d8d4; white-space: nowrap; font-size: .95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); color: #d9d8d4; white-space: nowrap; font-size: .95rem; }
 .chip svg.i { width: 19px; height: 19px; }
 .chip[aria-pressed="true"] { background: linear-gradient(180deg, #f7d58e, var(--gold-2)); color: var(--gold-ink); border-color: transparent; font-weight: 600; box-shadow: 0 4px 18px rgba(242,196,109,.25); }
 
