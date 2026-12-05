@@ -202,6 +202,10 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 .foot .sp { flex: 1; }
 .opt { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); text-align: left; width: 100%; }
 .opt[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+/* schwebender Speichern-Knopf: erscheint nach einer Änderung, bleibt am unteren Rand sichtbar */
+.savefloat { position: sticky; bottom: 0; height: 0; margin: -8px 0; z-index: 5; pointer-events: none; }
+.savefloat .btn { position: absolute; right: 0; bottom: 14px; pointer-events: auto; box-shadow: 0 8px 26px rgba(0,0,0,.7), 0 0 0 4px #141416; padding-left: 20px; padding-right: 22px; }
+.savefloat .btn svg.i { width: 18px; height: 18px; }
 /* Sternzeichen & An diesem Tag */
 .facts { display: flex; flex-direction: column; gap: 12px; }
 .zod { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 14px; border-radius: 16px; background: var(--gold-soft); border: 1px solid var(--gold-line); }
@@ -283,6 +287,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
       <input class="inp" id="gNote" type="text" maxlength="140" placeholder="Notiz (optional), z. B. Farbe oder Größe">
     </div>
   </div>
+  <div class="fld" id="pWikiSec" hidden><span class="lb">An diesem Tag</span><div class="facts" id="pWiki"></div></div>
+  <div class="savefloat" id="pFloat" hidden><button type="submit" class="btn gold" id="pSave2" tabindex="-1"></button></div>
   <p class="err" id="pErr"></p>
   <div class="foot">
     <button type="button" class="btn danger" id="pDel" hidden>Löschen</button>
@@ -795,16 +801,16 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   function renderFacts(force = false) {
     const day = parseInt($("pDay").value, 10), month = parseInt($("pMonth").value, 10);
     const maxD = month ? [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] : 0;
-    const sec = $("pFactsSec"), box = $("pFacts");
-    if (!month || !day || day < 1 || day > maxD) { sec.hidden = true; factsKey = ""; return; }
+    const sec = $("pFactsSec"), box = $("pFacts"), wsec = $("pWikiSec"), wbox = $("pWiki");
+    if (!month || !day || day < 1 || day > maxD) { sec.hidden = true; wsec.hidden = true; factsKey = ""; return; }
     const key = month + "-" + day;
     if (key === factsKey && !force) return;
-    factsKey = key; sec.hidden = false; box.replaceChildren();
+    factsKey = key; sec.hidden = false; box.replaceChildren(); wsec.hidden = false; wbox.replaceChildren();
     const z = zodiacOf(month, day);
     box.append(h("div", { class: "zod" }, h("div", { class: "sym", "aria-hidden": "true" }, z[1] + "︎"),
       h("div", {}, h("b", {}, "Sternzeichen " + z[0]), h("span", { class: "meta" }, `${zodRange(z)} · Element ${z[4]}`), h("p", {}, z[5]))));
     const wiki = h("div", { class: "facts" }, h("div", { class: "otd" }, h("h4", {}, `Am ${day}. ${MONTHS[month - 1]}`), h("span", { class: "hint" }, "Lädt Infos aus Wikipedia …")));
-    box.append(wiki);
+    wbox.append(wiki);
     loadOtd(month, day).then(res => {
       if (factsKey !== key) return;
       wiki.replaceChildren(otdList(`Berühmtheiten mit Geburtstag am ${day}. ${MONTHS[month - 1]}`, res.births), otdList(`Das geschah am ${day}. ${MONTHS[month - 1]}`, res.events),
@@ -816,6 +822,15 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
         h("button", { type: "button", class: "more", onclick: () => renderFacts(true) }, "Erneut versuchen")));
     });
   }
+  // ---------- Änderungen erkennen: dann schwebenden Speichern-Knopf zeigen ----------
+  let pSnap = "";
+  const pState = () => JSON.stringify([$("pName").value.trim(), $("pDay").value, $("pMonth").value, $("pYear").value.trim(),
+    [...F.cats].sort(), F.gifts, F.photo || null, $("gTitle").value.trim()]);
+  function checkDirty() { if ($("dlgPerson").open) $("pFloat").hidden = pState() === pSnap; }
+  $("pSave2").innerHTML = svg("check") + " Speichern";
+  $("fPerson").addEventListener("input", checkDirty);
+  $("fPerson").addEventListener("change", checkDirty);
+  $("fPerson").addEventListener("click", () => setTimeout(checkDirty, 0));
   const queueFacts = () => { clearTimeout(factsTimer); factsTimer = setTimeout(() => renderFacts(), 500); };
   $("pDay").addEventListener("input", queueFacts);
   $("pMonth").addEventListener("change", () => renderFacts());
@@ -831,6 +846,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     // Kamera-Knopf nur auf Handy/Tablet (Touch), am PC reicht die Dateiauswahl
     $("pCamBtn").hidden = !S.assets || !matchMedia("(pointer: coarse)").matches;
     renderPAv(); renderPCats(); renderPGifts(); factsKey = ""; renderFacts();
+    pSnap = pState(); $("pFloat").hidden = true;
     $("dlgPerson").showModal();
     setTimeout(() => { if (toGifts) { $("pGiftsSec").scrollIntoView({ block: "start" }); $("gTitle").focus(); } else if (!p) $("pName").focus(); }, 40);
   }
@@ -855,7 +871,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
       F.photo = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
     } catch (e) {
       $("pErr").textContent = e && e.message === "decode" ? "Dieses Bild kann der Browser nicht öffnen. Versuch es mit JPG oder PNG." : "Das Foto konnte nicht hochgeladen werden.";
-    } finally { $("pPhotoBtn").disabled = false; $("pCamBtn").disabled = false; renderPAv(); }
+    } finally { $("pPhotoBtn").disabled = false; $("pCamBtn").disabled = false; renderPAv(); checkDirty(); }
   }
   $("pFile").addEventListener("change", () => takePhoto($("pFile")));
   $("pCam").addEventListener("change", () => takePhoto($("pCam")));
@@ -889,7 +905,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     if ($("gTitle").value.trim()) addGift();
     if (!S.db) return err("Speichern geht gerade nicht: keine Verbindung zum Speicher.");
     const data = { name, day, month, year, cats: S.cats.map(c => c.id).filter(id => F.cats.has(id)), gifts: F.gifts, photo: F.photo || null, updated: new Date().toISOString() };
-    $("pSave").disabled = true;
+    $("pSave").disabled = true; $("pSave2").disabled = true;
     try {
       if (F.editing) await S.db.collection("people").doc(F.editing.id).set(data);
       else await S.db.collection("people").add(data);
@@ -899,7 +915,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
       F.uploaded = new Set();
       toast(F.editing ? "Gespeichert" : `${name} hinzugefügt`);
     } catch (ex) { err(ex && ex.code === "quota_exceeded" ? "Der Speicher ist voll." : "Speichern hat nicht geklappt. Bitte noch einmal versuchen."); }
-    finally { $("pSave").disabled = false; }
+    finally { $("pSave").disabled = false; $("pSave2").disabled = false; }
   });
   $("pDel").addEventListener("click", async () => {
     if (!F.delArmed) { F.delArmed = true; $("pDel").classList.add("armed"); $("pDel").textContent = "Wirklich löschen?"; return; }
