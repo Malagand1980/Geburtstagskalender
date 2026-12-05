@@ -258,8 +258,10 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   <div class="photo" id="pPhotoRow">
     <div class="av" id="pAv"></div>
     <div class="btns">
+      <button type="button" class="btn" id="pCamBtn"></button>
       <button type="button" class="btn" id="pPhotoBtn"></button>
       <button type="button" class="btn" id="pPhotoDel" hidden>Foto entfernen</button>
+      <input type="file" id="pCam" accept="image/*" capture="environment" hidden>
       <input type="file" id="pFile" accept="image/*" hidden>
     </div>
   </div>
@@ -335,6 +337,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.7L16.2 9.5"/>',
     bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
@@ -696,7 +699,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   function renderPAv() {
     const a = avatar({ name: $("pName").value || "?", photo: F.photo });
     a.id = "pAv"; $("pAv").replaceWith(a);
-    $("pPhotoBtn").innerHTML = svg("camera") + (F.photo ? " Foto ändern" : " Foto hinzufügen");
+    $("pCamBtn").innerHTML = svg("camera") + " Foto aufnehmen";
+    $("pPhotoBtn").innerHTML = svg("image") + " Aus Galerie";
     $("pPhotoDel").hidden = !F.photo;
   }
   function renderPCats() {
@@ -824,6 +828,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     $("gTitle").value = ""; $("gNote").value = ""; $("pErr").textContent = "";
     $("pDel").hidden = !p; $("pDel").classList.remove("armed"); $("pDel").textContent = "Löschen";
     $("pPhotoRow").hidden = false; $("pPhotoBtn").hidden = !S.assets;
+    // Kamera-Knopf nur auf Handy/Tablet (Touch), am PC reicht die Dateiauswahl
+    $("pCamBtn").hidden = !S.assets || !matchMedia("(pointer: coarse)").matches;
     renderPAv(); renderPCats(); renderPGifts(); factsKey = ""; renderFacts();
     $("dlgPerson").showModal();
     setTimeout(() => { if (toGifts) { $("pGiftsSec").scrollIntoView({ block: "start" }); $("gTitle").focus(); } else if (!p) $("pName").focus(); }, 40);
@@ -838,18 +844,21 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   $("dlgPerson").addEventListener("cancel", e => { e.preventDefault(); cancelPerson(); });
 
   $("pPhotoBtn").addEventListener("click", () => $("pFile").click());
+  $("pCamBtn").addEventListener("click", () => $("pCam").click());
   $("pPhotoDel").addEventListener("click", () => { F.photo = null; renderPAv(); });
-  $("pFile").addEventListener("change", async () => {
-    const file = $("pFile").files[0]; $("pFile").value = "";
+  async function takePhoto(inp) {
+    const file = inp.files[0]; inp.value = "";
     if (!file || !S.assets) return;
-    $("pErr").textContent = ""; $("pPhotoBtn").disabled = true; $("pPhotoBtn").textContent = "Lädt hoch …";
+    $("pErr").textContent = ""; $("pPhotoBtn").disabled = true; $("pCamBtn").disabled = true; $("pPhotoBtn").textContent = "Lädt hoch …";
     try {
       const blob = await squareJpeg(file, 240);
       F.photo = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
     } catch (e) {
       $("pErr").textContent = e && e.message === "decode" ? "Dieses Bild kann der Browser nicht öffnen. Versuch es mit JPG oder PNG." : "Das Foto konnte nicht hochgeladen werden.";
-    } finally { $("pPhotoBtn").disabled = false; renderPAv(); }
-  });
+    } finally { $("pPhotoBtn").disabled = false; $("pCamBtn").disabled = false; renderPAv(); }
+  }
+  $("pFile").addEventListener("change", () => takePhoto($("pFile")));
+  $("pCam").addEventListener("change", () => takePhoto($("pCam")));
   function squareJpeg(file, size) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file); const img = new Image();
