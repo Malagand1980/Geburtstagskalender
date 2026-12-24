@@ -1,4 +1,5 @@
 // Offline-Cache: App-Dateien werden beim ersten Besuch gespeichert. Nutzerdaten liegen in localStorage, nicht hier.
+// Bei jeder Änderung hochzählen, zusammen mit der Versionsnummer unten in index.html (class="copy").
 const CACHE = "gb-app-v8";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
