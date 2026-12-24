@@ -253,7 +253,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     <div class="empty"><h3>Geburtstage werden geladen …</h3></div>
   </main>
   <p class="note" id="note" hidden></p>
-  <p class="copy">&copy; Marcel Diez &middot; Version 8</p>
+  <p class="copy">&copy; Marcel Diez &middot; Version <span id="ver"></span></p>
 </div>
 
 <div class="tabbar"><nav id="tabs" aria-label="Bereiche"></nav></div>
@@ -321,8 +321,18 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   <div class="foot"><span class="sp"></span><button type="button" class="btn gold" id="sClose">Fertig</button></div>
 </div></dialog>
 
+<dialog id="dlgNew"><div class="sheet">
+  <div class="grab"></div>
+  <h3>Neue Version</h3>
+  <div id="newTxt"></div>
+  <div class="foot"><span class="sp"></span><button type="button" class="btn gold" id="newClose">Alles klar</button></div>
+</div></dialog>
+
 <script>
 (() => {
+  // Bei jeder Änderung an der App hochzählen, zusammen mit CACHE in sw.js.
+  // Die Nummer steht unten auf jeder Seite und löst nach einem Update einmal die Meldung "Neue Version" aus.
+  const VERSION = 8;
   // ---------- icons ----------
   const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1054,6 +1064,20 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     const c = snap.exists && snap.data().cats;
     if (Array.isArray(c)) { S.cats = c.filter(x => x && x.id && x.name); render(); }
   });
+
+  // ---------- Versionsnummer und Meldung nach einem Update ----------
+  $("ver").textContent = VERSION;
+  $("newClose").addEventListener("click", () => $("dlgNew").close());
+  // Beim allerersten Start kommt keine Meldung. Wer die App schon vor der Einführung der Versionsnummer
+  // benutzt hat, ist an den gespeicherten Einträgen zu erkennen.
+  const seen = store.get("gb-version", null);
+  if (seen !== VERSION) {
+    store.set("gb-version", VERSION);
+    if (seen != null || localStorage.getItem(LS)) {
+      $("newTxt").textContent = `Marcel hat die App aktualisiert. Du hast jetzt Version ${VERSION}.`;
+      $("dlgNew").showModal();
+    }
+  }
 })();
 </script>
 
