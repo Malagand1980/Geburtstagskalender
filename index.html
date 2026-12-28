@@ -181,6 +181,15 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 .photo { display: flex; align-items: center; gap: 14px; }
 .photo .av { width: 76px; height: 76px; }
 .photo .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Foto zuschneiden: Bild verschieben/zoomen, der Kreis zeigt den späteren Ausschnitt */
+.crop { position: relative; width: min(100%, 52vh); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 18px; background: #000; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.crop:active { cursor: grabbing; }
+.crop:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.crop canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; pointer-events: none; }
+.crop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); pointer-events: none; }
+.zoom { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.zoom input { width: 100%; height: 32px; margin: 0; accent-color: var(--gold); }
+.zoom .round { font-size: 1.5rem; line-height: 1; }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); font-size: .9rem; color: #d9d8d4; }
 .pick svg.i { width: 17px; height: 17px; }
@@ -300,6 +309,23 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   </div>
 </form></dialog>
 
+<dialog id="dlgCrop" aria-labelledby="zTitle"><div class="sheet">
+  <div class="grab"></div>
+  <h3 id="zTitle">Foto zuschneiden</h3>
+  <div class="crop" id="zStage" tabindex="0" role="group" aria-label="Bildausschnitt, mit den Pfeiltasten verschieben"></div>
+  <div class="zoom">
+    <button type="button" class="round" id="zOut" aria-label="Verkleinern">&minus;</button>
+    <input type="range" id="zRange" min="1" max="5" step="0.01" value="1" aria-label="Zoom">
+    <button type="button" class="round" id="zIn" aria-label="Vergrößern">+</button>
+  </div>
+  <span class="hint" style="text-align:center">Mit einem Finger verschieben, mit zwei Fingern zoomen. Zu sehen ist später, was im Kreis liegt.</span>
+  <div class="foot">
+    <button type="button" class="btn" id="zCancel">Abbrechen</button>
+    <span class="sp"></span>
+    <button type="button" class="btn gold" id="zOk">Übernehmen</button>
+  </div>
+</div></dialog>
+
 <dialog id="dlgCat"><form class="sheet" id="fCat" novalidate>
   <div class="grab"></div>
   <h3 id="cTitle">Neue Kategorie</h3>
@@ -332,7 +358,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 (() => {
   // Bei jeder Änderung an der App hochzählen, zusammen mit CACHE in sw.js.
   // Die Nummer steht unten auf jeder Seite und löst nach einem Update einmal die Meldung "Neue Version" aus.
-  const VERSION = 10;
+  const VERSION = 11;
   // ---------- icons ----------
   const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -877,9 +903,13 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   async function takePhoto(inp) {
     const file = inp.files[0]; inp.value = "";
     if (!file || !S.assets) return;
-    $("pErr").textContent = ""; $("pPhotoBtn").disabled = true; $("pCamBtn").disabled = true; $("pPhotoBtn").textContent = "Lädt hoch …";
+    $("pErr").textContent = ""; $("pPhotoBtn").disabled = true; $("pCamBtn").disabled = true; $("pPhotoBtn").textContent = "Öffnet …";
+    const form = F.cats; // wird bei jedem Öffnen des Formulars neu angelegt
     try {
-      const blob = await squareJpeg(file, 240);
+      const pic = await loadPic(file);
+      if (!$("dlgPerson").open || F.cats !== form) return;
+      const blob = await cropPhoto(pic, 240);
+      if (!blob) return; // abgebrochen: bisheriges Foto bleibt
       F.photo = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
     } catch (e) {
       $("pErr").textContent = e && e.message === "decode" ? "Dieses Bild kann der Browser nicht öffnen. Versuch es mit JPG oder PNG." : "Das Foto konnte nicht hochgeladen werden.";
@@ -887,16 +917,84 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   }
   $("pFile").addEventListener("change", () => takePhoto($("pFile")));
   $("pCam").addEventListener("change", () => takePhoto($("pCam")));
-  function squareJpeg(file, size) {
+  // Bild öffnen und auf handliche Größe bringen (Handyfotos sind riesig, sonst ruckelt das Verschieben).
+  function loadPic(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file); const img = new Image();
       img.onload = () => {
-        const s = Math.min(img.naturalWidth, img.naturalHeight); const c = document.createElement("canvas"); c.width = c.height = Math.min(size, s);
-        const ctx = c.getContext("2d"); ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url); c.toBlob(b => b ? resolve(b) : reject(new Error("decode")), "image/jpeg", 0.8);
+        const w = img.naturalWidth, hh = img.naturalHeight;
+        const k = Math.min(1, 1536 / Math.min(w, hh), 4096 / Math.max(w, hh)); const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(hh * k));
+        const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); w && hh ? resolve(c) : reject(new Error("decode"));
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
       img.src = url;
+    });
+  }
+  // ---------- Foto zuschneiden ----------
+  // z = Zoom (1 = Bild füllt den Rahmen), x/y = Bildpunkt in der Mitte des Rahmens
+  const Z = { pic: null, z: 1, x: 0, y: 0, ok: false, ptr: new Map(), grab: null };
+  const Z_MAX = 5;
+  const zSide = () => Math.min(Z.pic.width, Z.pic.height) / Z.z; // Kantenlänge des Ausschnitts in Bildpunkten
+  function zDraw() {
+    if (!Z.pic) return;
+    const half = zSide() / 2, k = $("zStage").clientWidth / zSide();
+    Z.x = Math.min(Z.pic.width - half, Math.max(half, Z.x)); Z.y = Math.min(Z.pic.height - half, Math.max(half, Z.y));
+    Z.pic.style.transform = `translate(${(half - Z.x) * k}px, ${(half - Z.y) * k}px) scale(${k})`;
+    $("zRange").value = Z.z; $("zOut").disabled = Z.z <= 1; $("zIn").disabled = Z.z >= Z_MAX;
+  }
+  function zMove(dx, dy) { const k = zSide() / $("zStage").clientWidth; Z.x -= dx * k; Z.y -= dy * k; zDraw(); }
+  // Zoomen um einen Punkt (px, py) gemessen von der Rahmenmitte, der Punkt bleibt dabei unter dem Finger
+  function zZoom(z, px = 0, py = 0) {
+    const w = $("zStage").clientWidth, a = zSide() / w;
+    Z.z = Math.min(Z_MAX, Math.max(1, z)); const b = zSide() / w;
+    Z.x += px * (a - b); Z.y += py * (a - b); zDraw();
+  }
+  const zPos = e => { const r = $("zStage").getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; };
+  const zGrip = () => { const [a, b = a] = [...Z.ptr.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  // Merkt sich beim Aufsetzen/Abheben eines Fingers, welcher Bildpunkt gegriffen wurde. Er bleibt während der Geste unter den Fingern.
+  function zGrab() {
+    if (!Z.pic || !Z.ptr.size) return;
+    const g = zGrip(), k = zSide() / $("zStage").clientWidth;
+    Z.grab = { x: Z.x + g.x * k, y: Z.y + g.y * k, d: g.d, z: Z.z };
+  }
+  $("zStage").addEventListener("pointerdown", e => {
+    if (Z.ptr.size >= 2 || (e.pointerType === "mouse" && e.button)) return;
+    $("zStage").setPointerCapture(e.pointerId); Z.ptr.set(e.pointerId, zPos(e)); zGrab();
+  });
+  $("zStage").addEventListener("pointermove", e => {
+    if (!Z.pic || !Z.ptr.has(e.pointerId)) return;
+    Z.ptr.set(e.pointerId, zPos(e)); const n = zGrip(), g = Z.grab;
+    if (Z.ptr.size === 2 && g.d > 0) Z.z = Math.min(Z_MAX, Math.max(1, g.z * n.d / g.d));
+    const k = zSide() / $("zStage").clientWidth;
+    Z.x = g.x - n.x * k; Z.y = g.y - n.y * k; zDraw();
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => $("zStage").addEventListener(t, e => { if (Z.ptr.delete(e.pointerId)) zGrab(); }));
+  $("zStage").addEventListener("wheel", e => { e.preventDefault(); const p = zPos(e); zZoom(Z.z * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .002)), p.x, p.y); }, { passive: false });
+  $("zStage").addEventListener("keydown", e => {
+    const d = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key];
+    if (d) { e.preventDefault(); zMove(...d); }
+  });
+  $("zRange").addEventListener("input", () => zZoom(+$("zRange").value));
+  $("zOut").addEventListener("click", () => zZoom(Z.z / 1.25));
+  $("zIn").addEventListener("click", () => zZoom(Z.z * 1.25));
+  $("zCancel").addEventListener("click", () => $("dlgCrop").close());
+  $("zOk").addEventListener("click", () => { Z.ok = true; $("dlgCrop").close(); });
+  addEventListener("resize", zDraw);
+  // Zeigt das Zuschneide-Fenster. Ergebnis: quadratisches JPEG oder null bei Abbruch.
+  function cropPhoto(pic, size) {
+    return new Promise((resolve, reject) => {
+      Object.assign(Z, { pic, z: 1, x: pic.width / 2, y: pic.height / 2, ok: false }); Z.ptr.clear();
+      $("zStage").replaceChildren(pic);
+      $("dlgCrop").addEventListener("close", () => {
+        const s = zSide(), { x, y, ok } = Z; Z.pic = null; $("zStage").replaceChildren();
+        if (!ok) return resolve(null);
+        const c = document.createElement("canvas"); c.width = c.height = Math.max(1, Math.min(size, Math.round(s)));
+        const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.drawImage(pic, x - s / 2, y - s / 2, s, s, 0, 0, c.width, c.height);
+        c.toBlob(b => b ? resolve(b) : reject(new Error("decode")), "image/jpeg", 0.8);
+      }, { once: true });
+      $("dlgCrop").showModal(); zDraw();
     });
   }
 
