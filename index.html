@@ -167,6 +167,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 
 /* sheets */
 dialog { border: 0; padding: 0; background: #141416; color: var(--fg); width: min(540px, 100vw); max-width: 100vw; max-height: 92vh; margin: auto auto 0; border-radius: 26px 26px 0 0; border-top: 1px solid rgba(255,255,255,.1); }
+.news { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.4; }
+.news li::marker { color: var(--gold); }
 dialog::backdrop { background: rgba(0,0,0,.65); }
 @media (min-width: 640px) { dialog { margin: auto; border-radius: 26px; border: 1px solid rgba(255,255,255,.1); } }
 .sheet { padding: 20px max(18px, env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 16px; }
@@ -347,18 +349,28 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   <div class="foot"><span class="sp"></span><button type="button" class="btn gold" id="sClose">Fertig</button></div>
 </div></dialog>
 
-<dialog id="dlgNew"><div class="sheet">
+<dialog id="dlgNew" aria-labelledby="newTitle"><div class="sheet">
   <div class="grab"></div>
-  <h3>Neue Version</h3>
+  <h3 id="newTitle">Marcel hat ein neues Update hinzugefügt</h3>
   <div id="newTxt"></div>
+  <ul class="news" id="newList"></ul>
   <div class="foot"><span class="sp"></span><button type="button" class="btn gold" id="newClose">Alles klar</button></div>
 </div></dialog>
 
 <script>
 (() => {
   // Bei jeder Änderung an der App hochzählen, zusammen mit CACHE in sw.js.
-  // Die Nummer steht unten auf jeder Seite und löst nach einem Update einmal die Meldung "Neue Version" aus.
-  const VERSION = 11;
+  // Die Nummer steht unten auf jeder Seite und löst nach einem Update einmal die Update-Meldung aus.
+  const VERSION = 12;
+  // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
+  // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
+  const NEWS = {
+    12: [
+      "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
+      "Nach jedem Update siehst du hier, was neu ist",
+    ],
+    10: ["Das Schild „Heute“ verdeckt das Alter nicht mehr"],
+  };
   // ---------- icons ----------
   const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1172,7 +1184,10 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   if (seen !== VERSION) {
     store.set("gb-version", VERSION);
     if (seen != null || localStorage.getItem(LS)) {
-      $("newTxt").textContent = `Marcel hat die App aktualisiert. Du hast jetzt Version ${VERSION}.`;
+      const news = Object.keys(NEWS).map(Number).filter(v => v > (seen || 0) && v <= VERSION).sort((a, b) => b - a).flatMap(v => NEWS[v]);
+      $("newTxt").textContent = `Du hast jetzt Version ${VERSION}.` + (news.length ? " Das ist neu:" : "");
+      $("newList").hidden = !news.length;
+      $("newList").replaceChildren(...news.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
       $("dlgNew").showModal();
     }
   }
