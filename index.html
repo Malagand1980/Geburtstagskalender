@@ -225,6 +225,10 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 .foot .sp { flex: 1; }
 .opt { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); text-align: left; width: 100%; }
 .opt[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+/* Kopfzeile im Personen-Formular: Zurück-Pfeil und Name bleiben beim Scrollen oben stehen */
+.pbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; background: #141416; border-bottom: 1px solid var(--line); margin: -20px calc(-1 * max(18px, env(safe-area-inset-left, 0px))) 0; padding: 12px max(18px, env(safe-area-inset-left, 0px)); }
+.pbar h3 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
+#dlgPerson { scroll-padding-top: 84px; }
 /* schwebender Speichern-Knopf: erscheint nach einer Änderung, bleibt am unteren Rand sichtbar */
 .savefloat { position: sticky; bottom: 0; height: 0; margin: -8px 0; z-index: 5; pointer-events: none; }
 .savefloat .btn { position: absolute; right: 0; bottom: 14px; pointer-events: auto; box-shadow: 0 8px 26px rgba(0,0,0,.7), 0 0 0 4px #141416; padding-left: 20px; padding-right: 22px; }
@@ -280,8 +284,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 <div class="tabbar"><nav id="tabs" aria-label="Bereiche"></nav></div>
 
 <dialog id="dlgPerson"><form class="sheet" id="fPerson" novalidate>
-  <div class="grab"></div>
-  <h3 id="pTitle">Person hinzufügen</h3>
+  <div class="pbar"><button type="button" class="round" id="pBack" aria-label="Zurück"></button><h3 id="pTitle" tabindex="-1" autofocus>Person hinzufügen</h3></div>
   <div class="photo" id="pPhotoRow">
     <div class="av" id="pAv"></div>
     <div class="btns">
@@ -386,7 +389,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
   // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
   const NEWS = {
-    12.2: ["Der Zurück-Knopf vom Handy schließt das Formular wieder. Bei ungespeicherten Änderungen wird vorher gefragt", "Beim Bearbeiten stehen die Kategorien jetzt direkt unter dem Geburtstag", "Speichern, Abbrechen und Löschen stehen jetzt direkt unter den Geschenkideen"],
+    12.2: ["Beim Bearbeiten bleibt oben ein Zurück-Pfeil stehen, so kommst du jederzeit heraus", "Der Zurück-Knopf vom Handy schließt das Formular wieder. Bei ungespeicherten Änderungen wird vorher gefragt", "Beim Bearbeiten stehen die Kategorien jetzt direkt unter dem Geburtstag", "Speichern, Abbrechen und Löschen stehen jetzt direkt unter den Geschenkideen"],
     12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App", "Neuer Hintergrund mit Goldglitzer", "Oben ist immer nur eine Kategorie ausgewählt"],
     12: [
       "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
@@ -398,7 +401,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   const P = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
-    chevR: '<path d="M9 6l6 6-6 6"/>', chevL: '<path d="M15 6l-6 6 6 6"/>',
+    chevR: '<path d="M9 6l6 6-6 6"/>', chevL: '<path d="M15 6l-6 6 6 6"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     cake: '<path d="M3.5 21h17M5 21v-7.5A1.5 1.5 0 0 1 6.5 12h11a1.5 1.5 0 0 1 1.5 1.5V21M5 16.2c1.2.9 2.5.9 3.5 0s2.3-.9 3.5 0 2.3.9 3.5 0 2.3-.9 3.5 0M8 12V9M12 12V9M16 12V9M8 6.8c-.6-.6-.6-1.4 0-2.3.6.9.6 1.7 0 2.3zM12 6.8c-.6-.6-.6-1.4 0-2.3.6.9.6 1.7 0 2.3zM16 6.8c-.6-.6-.6-1.4 0-2.3.6.9.6 1.7 0 2.3z"/>',
     grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
@@ -936,9 +939,11 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     F.uploaded = new Set();
   }
   $("pCancel").addEventListener("click", cancelPerson);
-  // ---------- Formular verlassen: Zurück-Knopf vom Handy und Esc ----------
+  // ---------- Formular verlassen: Pfeil oben, Zurück-Knopf vom Handy und Esc ----------
   // Ohne Änderungen geht das Formular einfach zu. Mit Änderungen wird vorher gefragt, damit keine Eingaben verloren gehen.
   function leavePerson() { isDirty() ? openInner("dlgAsk") : cancelPerson(); }
+  $("pBack").innerHTML = svg("back");
+  $("pBack").addEventListener("click", leavePerson);
   // Fenster über dem Formular (Nachfrage, Foto zuschneiden). Chrome kann mit einem einzigen Zurück beide schließen wollen.
   // Dann soll nur das obere zugehen, das Formular bleibt offen.
   let innerOpen = false, innerAt = 0;
