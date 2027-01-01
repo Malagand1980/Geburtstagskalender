@@ -33,7 +33,17 @@
   --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { background: var(--bg); color: var(--fg); margin: 0; padding: 0; }
+html, body { color: var(--fg); margin: 0; padding: 0; }
+html { background: var(--bg); }
+/* Hintergrundbild: steht beim Scrollen still. Am PC (Querformat) das gedrehte Bild. Der dunkle Schleier hält es ruhig. */
+:root { --bgimg: linear-gradient(rgba(10,10,11,.3), rgba(10,10,11,.3)), url("bg-hoch.webp"); }
+@media (orientation: landscape) { :root { --bgimg: linear-gradient(rgba(10,10,11,.3), rgba(10,10,11,.3)), url("bg-quer.webp"); } }
+body::before { content: ""; position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: -1; background: var(--bgimg) center / cover no-repeat; pointer-events: none; }
+/* Text, der nicht auf einer Karte steht, bekommt eine dunkle Fläche, damit er über dem Glitzer lesbar bleibt. */
+.top, .sechead, .calhead, .note, .copy { background: rgba(16,16,18,.84); border: 1px solid var(--line); border-radius: 22px; }
+.top { padding: 10px 12px 10px 14px; }
+.sechead, .calhead { padding: 8px 10px 8px 16px; }
+.note { padding: 8px 14px; }
 body { font-family: var(--font-body); font-size: 15px; line-height: 1.4; }
 [hidden] { display: none !important; }
 svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -68,7 +78,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 .list { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 16px; border-radius: 22px; background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); text-align: left; width: 100%; position: relative; cursor: pointer; }
 .row:hover { border-color: rgba(255,255,255,.14); }
-.row.hl { border-color: var(--gold-line); background: linear-gradient(180deg, rgba(242,196,109,.13), rgba(242,196,109,.03)); box-shadow: 0 0 28px rgba(242,196,109,.10); }
+.row.hl { border-color: var(--gold-line); background: linear-gradient(180deg, rgba(242,196,109,.13), rgba(242,196,109,.03)), var(--card); box-shadow: 0 0 28px rgba(242,196,109,.10); }
 .row .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .row .nm { font-family: var(--font-display); font-size: 1.12rem; font-weight: 500; overflow-wrap: anywhere; }
 .row .ln { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
@@ -110,7 +120,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 .cat .ic svg.i { width: 26px; height: 26px; }
 .editbtn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
 .editbtn:hover { background: #26262a; color: var(--fg); }
-.newcat { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 22px; border: 1.5px dashed rgba(242,196,109,.45); background: rgba(242,196,109,.04); text-align: left; width: 100%; }
+.newcat { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 22px; border: 1.5px dashed rgba(242,196,109,.45); background: linear-gradient(rgba(242,196,109,.04), rgba(242,196,109,.04)), var(--card); text-align: left; width: 100%; }
 .newcat .plus { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--gold); color: var(--gold); display: grid; place-items: center; flex: none; }
 .newcat b { display: block; color: var(--gold); font-weight: 600; }
 .newcat span { color: var(--muted); font-size: .88rem; }
@@ -155,7 +165,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 .btn:disabled { opacity: .5; cursor: default; }
 .empty .btn { margin-top: 14px; }
 .note { text-align: center; color: var(--muted); font-size: .85rem; }
-.copy { text-align: center; color: #5f5e5a; font-size: .75rem; margin: 8px 0 0; letter-spacing: .02em; }
+.copy { align-self: center; padding: 4px 12px; text-align: center; color: #a3a29e; font-size: .75rem; margin: 8px 0 0; letter-spacing: .02em; }
 
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 0 max(12px, env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
@@ -365,7 +375,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
   // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
   const NEWS = {
-    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App"],
+    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App", "Neuer Hintergrund mit Goldglitzer"],
     12: [
       "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
       "Nach jedem Update siehst du hier, was neu ist",
