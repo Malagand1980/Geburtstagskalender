@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Geburtstage">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap">
 <style>
 /* Layout: phone-width app column, gold-on-black; header with title + round add button, chip filters, search, card list; fixed bottom tab bar (Heute, Kategorien, Kalender, Geschenke). Deliberately single dark theme. */
 :root {
@@ -29,8 +29,8 @@
   --gold-soft: rgba(242,196,109,.12);
   --gold-line: rgba(242,196,109,.55);
   --danger: #ff7a6b;
-  --font-display: "Outfit", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--fg); margin: 0; padding: 0; }
@@ -70,7 +70,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .row:focus-visi
 .row:hover { border-color: rgba(255,255,255,.14); }
 .row.hl { border-color: var(--gold-line); background: linear-gradient(180deg, rgba(242,196,109,.13), rgba(242,196,109,.03)); box-shadow: 0 0 28px rgba(242,196,109,.10); }
 .row .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.row .nm { font-size: 1.12rem; font-weight: 500; overflow-wrap: anywhere; }
+.row .nm { font-family: var(--font-display); font-size: 1.12rem; font-weight: 500; overflow-wrap: anywhere; }
 .row .ln { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
 .row .ln svg.i { width: 17px; height: 17px; }
 .row .ln.gold { color: var(--gold); }
@@ -365,7 +365,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
   // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
   const NEWS = {
-    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr"],
+    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App"],
     12: [
       "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
       "Nach jedem Update siehst du hier, was neu ist",
