@@ -301,8 +301,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     </div>
     <span class="hint">Jahr leer lassen, wenn du es nicht weißt. Dann wird kein Alter angezeigt.</span>
   </div>
-  <div class="fld" id="pFactsSec" hidden><span class="lb">Rund um den Geburtstag</span><div class="facts" id="pFacts"></div></div>
   <div class="fld"><span class="lb">Kategorien</span><div class="picks" id="pCats"></div></div>
+  <div class="fld" id="pFactsSec" hidden><span class="lb">Rund um den Geburtstag</span><div class="facts" id="pFacts"></div></div>
   <div class="fld" id="pGiftsSec"><span class="lb">Geschenkideen</span>
     <div class="gifts" id="pGifts"></div>
     <div class="addgift">
@@ -310,8 +310,6 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
       <input class="inp" id="gNote" type="text" maxlength="140" placeholder="Notiz (optional), z. B. Farbe oder Größe">
     </div>
   </div>
-  <div class="fld" id="pWikiSec" hidden><span class="lb">An diesem Tag</span><div class="facts" id="pWiki"></div></div>
-  <div class="savefloat" id="pFloat" hidden><button type="submit" class="btn gold" id="pSave2" tabindex="-1"></button></div>
   <p class="err" id="pErr"></p>
   <div class="foot">
     <button type="button" class="btn danger" id="pDel" hidden>Löschen</button>
@@ -319,7 +317,21 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     <button type="button" class="btn" id="pCancel">Abbrechen</button>
     <button type="submit" class="btn gold" id="pSave">Speichern</button>
   </div>
+  <div class="fld" id="pWikiSec" hidden><span class="lb">An diesem Tag</span><div class="facts" id="pWiki"></div></div>
+  <div class="savefloat" id="pFloat" hidden><button type="submit" class="btn gold" id="pSave2" tabindex="-1"></button></div>
 </form></dialog>
+
+<dialog id="dlgAsk" aria-labelledby="askTitle"><div class="sheet">
+  <div class="grab"></div>
+  <h3 id="askTitle">Änderungen speichern?</h3>
+  <div>Du hast etwas geändert, aber noch nicht gespeichert.</div>
+  <div class="foot">
+    <button type="button" class="btn danger" id="askDrop">Verwerfen</button>
+    <span class="sp"></span>
+    <button type="button" class="btn" id="askStay">Weiter bearbeiten</button>
+    <button type="button" class="btn gold" id="askSave">Speichern</button>
+  </div>
+</div></dialog>
 
 <dialog id="dlgCrop" aria-labelledby="zTitle"><div class="sheet">
   <div class="grab"></div>
@@ -371,10 +383,11 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 (() => {
   // Bei jeder Änderung an der App hochzählen, zusammen mit CACHE in sw.js.
   // Die Nummer steht unten auf jeder Seite und löst nach einem Update einmal die Update-Meldung aus.
-  const VERSION = 12.1;
+  const VERSION = 12.2;
   // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
   // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
   const NEWS = {
+    12.2: ["Der Zurück-Knopf vom Handy schließt das Formular wieder. Bei ungespeicherten Änderungen wird vorher gefragt", "Beim Bearbeiten stehen die Kategorien jetzt direkt unter dem Geburtstag", "Speichern, Abbrechen und Löschen stehen jetzt direkt unter den Geschenkideen"],
     12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App", "Neuer Hintergrund mit Goldglitzer", "Oben ist immer nur eine Kategorie ausgewählt"],
     12: [
       "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
@@ -887,8 +900,12 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   // ---------- Änderungen erkennen: dann schwebenden Speichern-Knopf zeigen ----------
   let pSnap = "";
   const pState = () => JSON.stringify([$("pName").value.trim(), $("pDay").value, $("pMonth").value, $("pYear").value.trim(),
-    [...F.cats].sort(), F.gifts, F.photo || null, $("gTitle").value.trim()]);
-  function checkDirty() { if ($("dlgPerson").open) $("pFloat").hidden = pState() === pSnap; }
+    [...F.cats].sort(), F.gifts, F.photo || null, $("gTitle").value.trim(), $("gNote").value.trim()]);
+  // Ist der feste Speichern-Knopf gerade zu sehen, braucht es den schwebenden nicht.
+  let saveSeen = false;
+  const isDirty = () => pState() !== pSnap;
+  function checkDirty() { if ($("dlgPerson").open) $("pFloat").hidden = saveSeen || !isDirty(); }
+  new IntersectionObserver(es => { saveSeen = es[es.length - 1].isIntersecting; checkDirty(); }, { root: $("dlgPerson"), threshold: .8 }).observe($("pSave"));
   $("pSave2").innerHTML = svg("check") + " Speichern";
   $("fPerson").addEventListener("input", checkDirty);
   $("fPerson").addEventListener("change", checkDirty);
@@ -920,12 +937,30 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     F.uploaded = new Set();
   }
   $("pCancel").addEventListener("click", cancelPerson);
-  // Esc und Zurück (auch von der Dateiauswahl durchgereicht) schließen das Formular nicht, damit keine Eingaben verloren gehen.
-  // Nur "Abbrechen", Speichern und Löschen schließen, immer über closePerson().
-  $("dlgPerson").addEventListener("keydown", e => { if (e.key === "Escape") e.preventDefault(); });
-  $("dlgPerson").addEventListener("cancel", e => e.preventDefault());
-  // Beim zweiten Zurück hintereinander schließt Chrome trotzdem: dann mit allen Eingaben gleich wieder öffnen.
-  $("dlgPerson").addEventListener("close", () => { if (!F.closing) $("dlgPerson").showModal(); });
+  // ---------- Formular verlassen: Zurück-Knopf vom Handy und Esc ----------
+  // Ohne Änderungen geht das Formular einfach zu. Mit Änderungen wird vorher gefragt, damit keine Eingaben verloren gehen.
+  function leavePerson() { isDirty() ? openInner("dlgAsk") : cancelPerson(); }
+  // Fenster über dem Formular (Nachfrage, Foto zuschneiden). Chrome kann mit einem einzigen Zurück beide schließen wollen.
+  // Dann soll nur das obere zugehen, das Formular bleibt offen.
+  let innerOpen = false, innerAt = 0;
+  function openInner(id) { if ($(id).open) return; innerOpen = true; $(id).showModal(); }
+  ["dlgAsk", "dlgCrop"].forEach(id => $(id).addEventListener("close", () => { innerOpen = false; innerAt = Date.now(); }));
+  const innerJust = () => innerOpen || Date.now() - innerAt < 300;
+  $("dlgPerson").addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); if (!e.repeat) leavePerson(); } });
+  $("dlgPerson").addEventListener("cancel", e => {
+    if (e.target !== $("dlgPerson")) return; // abgebrochene Dateiauswahl meldet auch "cancel"
+    e.preventDefault(); if (!innerJust()) leavePerson();
+  });
+  // Chrome darf beim zweiten Zurück hintereinander auch ohne Rückfrage schließen: dann mit allen Eingaben wieder öffnen und fragen.
+  $("dlgPerson").addEventListener("close", () => {
+    if (F.closing) return;
+    const inner = innerJust();
+    if (!inner && !isDirty()) return void cancelPerson();
+    $("dlgPerson").showModal(); if (!inner) openInner("dlgAsk");
+  });
+  $("askStay").addEventListener("click", () => $("dlgAsk").close());
+  $("askDrop").addEventListener("click", () => { $("dlgAsk").close(); cancelPerson(); });
+  $("askSave").addEventListener("click", () => { $("dlgAsk").close(); $("fPerson").requestSubmit(); });
 
   $("pPhotoBtn").addEventListener("click", () => $("pFile").click());
   $("pCamBtn").addEventListener("click", () => $("pCam").click());
@@ -1024,13 +1059,13 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
         const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.drawImage(pic, x - s / 2, y - s / 2, s, s, 0, 0, c.width, c.height);
         c.toBlob(b => b ? resolve(b) : reject(new Error("decode")), "image/jpeg", 0.8);
       }, { once: true });
-      $("dlgCrop").showModal(); zDraw();
+      openInner("dlgCrop"); zDraw();
     });
   }
 
   $("fPerson").addEventListener("submit", async e => {
     e.preventDefault();
-    const err = m => { $("pErr").textContent = m; };
+    const err = m => { $("pErr").textContent = m; $("pErr").scrollIntoView({ block: "center" }); };
     const name = $("pName").value.trim(), day = parseInt($("pDay").value, 10), month = parseInt($("pMonth").value, 10);
     const yr = $("pYear").value.trim(); const year = yr ? parseInt(yr, 10) : null;
     if (!name) return err("Bitte einen Namen eingeben.");
