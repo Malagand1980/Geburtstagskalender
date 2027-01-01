@@ -375,7 +375,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
   // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
   const NEWS = {
-    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App", "Neuer Hintergrund mit Goldglitzer"],
+    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr", "Neue, elegantere Schrift in der ganzen App", "Neuer Hintergrund mit Goldglitzer", "Oben ist immer nur eine Kategorie ausgewählt"],
     12: [
       "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
       "Nach jedem Update siehst du hier, was neu ist",
@@ -433,7 +433,8 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
   S.sort = store.get("gb-sort", "datum");
-  (store.get("gb-cats", []) || []).forEach(x => S.catFilter.add(String(x)));
+  // Es ist immer höchstens eine Kategorie gewählt, leer bedeutet "Alle". Mehrere gespeicherte (bis Version 12) werden zu "Alle".
+  { const c = store.get("gb-cats", []) || []; if (c.length === 1) S.catFilter.add(String(c[0])); }
   const saveFilter = () => store.set("gb-cats", [...S.catFilter]);
 
   // ---------- date logic ----------
@@ -535,7 +536,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     const box = h("div", { class: "chips", role: "toolbar", "aria-label": "Kategorien filtern" });
     box.append(h("button", { type: "button", class: "chip", "aria-pressed": String(S.catFilter.size === 0), onclick: () => { S.catFilter.clear(); saveFilter(); render(); } }, icon("users"), "Alle"));
     for (const c of S.cats) box.append(h("button", { type: "button", class: "chip", "aria-pressed": String(S.catFilter.has(c.id)),
-      onclick: () => { S.catFilter.has(c.id) ? S.catFilter.delete(c.id) : S.catFilter.add(c.id); saveFilter(); render(); } }, icon(c.icon || "dots"), c.name));
+      onclick: () => { S.catFilter = new Set(S.catFilter.has(c.id) ? [] : [c.id]); saveFilter(); render(); } }, icon(c.icon || "dots"), c.name));
     return box;
   }
   function searchRow(key, placeholder, withSort = true) {
