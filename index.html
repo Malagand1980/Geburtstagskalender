@@ -361,10 +361,11 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
 (() => {
   // Bei jeder Änderung an der App hochzählen, zusammen mit CACHE in sw.js.
   // Die Nummer steht unten auf jeder Seite und löst nach einem Update einmal die Update-Meldung aus.
-  const VERSION = 12;
+  const VERSION = 12.1;
   // Was ist neu? Zu jeder neuen VERSION hier kurze Stichpunkte eintragen, sie erscheinen in der Update-Meldung.
   // Wer Versionen übersprungen hat, sieht die Punkte aller verpassten Versionen, die neuesten zuerst.
   const NEWS = {
+    12.1: ["Die Esc-Taste oder „Zurück“ verwirft beim Bearbeiten keine Eingaben mehr"],
     12: [
       "Fotos lassen sich jetzt zoomen und verschieben, bevor du sie übernimmst",
       "Nach jedem Update siehst du hier, was neu ist",
@@ -896,18 +897,24 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     // Kamera-Knopf nur auf Handy/Tablet (Touch), am PC reicht die Dateiauswahl
     $("pCamBtn").hidden = !S.assets || !matchMedia("(pointer: coarse)").matches;
     renderPAv(); renderPCats(); renderPGifts(); factsKey = ""; renderFacts();
-    pSnap = pState(); $("pFloat").hidden = true;
+    pSnap = pState(); $("pFloat").hidden = true; F.closing = false;
     $("dlgPerson").showModal();
     setTimeout(() => { if (toGifts) { $("pGiftsSec").scrollIntoView({ block: "start" }); $("gTitle").focus(); } else if (!p) $("pName").focus(); }, 40);
   }
   async function dropAsset(id) { if (id && S.assets) { try { await S.assets.delete(id); } catch (e) {} } }
+  function closePerson() { F.closing = true; $("dlgPerson").close(); }
   async function cancelPerson() {
-    $("dlgPerson").close();
+    closePerson();
     for (const id of F.uploaded) if (id !== F.origPhoto) dropAsset(id);
     F.uploaded = new Set();
   }
   $("pCancel").addEventListener("click", cancelPerson);
-  $("dlgPerson").addEventListener("cancel", e => { e.preventDefault(); cancelPerson(); });
+  // Esc und Zurück (auch von der Dateiauswahl durchgereicht) schließen das Formular nicht, damit keine Eingaben verloren gehen.
+  // Nur "Abbrechen", Speichern und Löschen schließen, immer über closePerson().
+  $("dlgPerson").addEventListener("keydown", e => { if (e.key === "Escape") e.preventDefault(); });
+  $("dlgPerson").addEventListener("cancel", e => e.preventDefault());
+  // Beim zweiten Zurück hintereinander schließt Chrome trotzdem: dann mit allen Eingaben gleich wieder öffnen.
+  $("dlgPerson").addEventListener("close", () => { if (!F.closing) $("dlgPerson").showModal(); });
 
   $("pPhotoBtn").addEventListener("click", () => $("pFile").click());
   $("pCamBtn").addEventListener("click", () => $("pCam").click());
@@ -1031,7 +1038,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     try {
       if (F.editing) await S.db.collection("people").doc(F.editing.id).set(data);
       else await S.db.collection("people").add(data);
-      $("dlgPerson").close();
+      closePerson();
       for (const id of F.uploaded) if (id !== F.photo) dropAsset(id);
       if (F.origPhoto && F.origPhoto !== F.photo) dropAsset(F.origPhoto);
       F.uploaded = new Set();
@@ -1044,7 +1051,7 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
     try {
       await S.db.collection("people").doc(F.editing.id).delete();
       const name = F.editing.name;
-      $("dlgPerson").close();
+      closePerson();
       for (const id of F.uploaded) dropAsset(id);
       dropAsset(F.origPhoto);
       toast(`${name} gelöscht`);
