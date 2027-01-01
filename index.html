@@ -326,10 +326,9 @@ dialog::backdrop { background: rgba(0,0,0,.65); }
   <h3 id="askTitle">Änderungen speichern?</h3>
   <div>Du hast etwas geändert, aber noch nicht gespeichert.</div>
   <div class="foot">
-    <button type="button" class="btn danger" id="askDrop">Verwerfen</button>
-    <span class="sp"></span>
-    <button type="button" class="btn" id="askStay">Weiter bearbeiten</button>
-    <button type="button" class="btn gold" id="askSave">Speichern</button>
+    <button type="button" class="btn gold" id="askSave" style="flex:1 0 100%">Speichern</button>
+    <button type="button" class="btn danger" id="askDrop" style="flex:1">Verwerfen</button>
+    <button type="button" class="btn" id="askStay" style="flex:1 0 auto" autofocus>Weiter bearbeiten</button>
   </div>
 </div></dialog>
 
